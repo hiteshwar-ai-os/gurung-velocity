@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { QrCode, SlidersHorizontal, Gauge } from 'lucide-react';
+import { QrCode, Gauge } from 'lucide-react';
 import { BIKES } from './data/bikes';
 import { BrandMark } from './components/BrandMark';
 import { HeroCarousel } from './components/HeroCarousel';
@@ -8,7 +8,6 @@ import { QRModal } from './components/QRModal';
 
 export const App: React.FC = () => {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [specsOpen, setSpecsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
   const activeBike = BIKES[activeIndex];
@@ -25,19 +24,6 @@ export const App: React.FC = () => {
           aria-label="Primary actions"
           className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-black/45 p-1.5 backdrop-blur-xl"
         >
-          <button
-            type="button"
-            onClick={() => setSpecsOpen((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] transition ${
-              specsOpen
-                ? 'bg-white text-black'
-                : 'text-white/90 hover:bg-white/12'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{specsOpen ? 'Close Specs' : 'Specs'}</span>
-          </button>
-
           <a
             href="#telemetry-deck"
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-white/90 transition hover:bg-white/12 hover:text-[#2BFF3F]"
@@ -62,8 +48,6 @@ export const App: React.FC = () => {
         <HeroCarousel
           activeIndex={activeIndex}
           onActiveIndexChange={setActiveIndex}
-          specsOpen={specsOpen}
-          onSpecsOpenChange={setSpecsOpen}
         />
 
         {/* Animated & Clickable Biker / Gen-Z Key Stats Deck */}

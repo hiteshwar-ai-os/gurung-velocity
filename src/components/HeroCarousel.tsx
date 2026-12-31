@@ -1,18 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Gauge,
-  Route,
-  Snowflake,
-  Sparkles,
-  Timer,
-  User,
-  X,
-  Zap,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { BIKES, MAIN_HEADLINE, type BikeSpec } from '../data/bikes';
 import { SignatureStatsBar } from './SignatureStatsBar';
 
@@ -21,8 +10,6 @@ gsap.registerPlugin(ScrollTrigger);
 interface HeroCarouselProps {
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
-  specsOpen: boolean;
-  onSpecsOpenChange: (open: boolean) => void;
 }
 
 /** Computes shortest signed circular offset in [-N/2, N/2] */
@@ -37,8 +24,6 @@ function getCircularDelta(index: number, position: number, total: number): numbe
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   activeIndex,
   onActiveIndexChange,
-  specsOpen,
-  onSpecsOpenChange,
 }) => {
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -47,16 +32,16 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   const spotlightRef = useRef<HTMLDivElement | null>(null);
   const headlinePrimaryRef = useRef<HTMLSpanElement | null>(null);
   const headlineTaglineRef = useRef<HTMLSpanElement | null>(null);
-  const specPanelRef = useRef<HTMLDivElement | null>(null);
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
+
+  const [taglineOpen, setTaglineOpen] = useState(false);
 
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
-  const specsOpenRef = useRef(specsOpen);
-  specsOpenRef.current = specsOpen;
+  const taglineOpenRef = useRef(taglineOpen);
+  taglineOpenRef.current = taglineOpen;
 
   const [displayTagline, setDisplayTagline] = useState(BIKES[activeIndex].tagline);
-  const [hintDismissed, setHintDismissed] = useState(false);
 
   // Touch / pointer swipe state
   const pointerStartX = useRef<number | null>(null);
@@ -68,7 +53,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
 
   // Apply GPU-accelerated carousel positions directly on DOM refs (zero React re-renders per frame)
   const applyCarouselState = useCallback(
-    (pos: number, isSpecOpen: boolean) => {
+    (pos: number) => {
       visualPosRef.current = pos;
       const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
       const isMobile = vw < 640;
@@ -92,16 +77,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         // Horizontal infinite-style trajectory
         const xVw = d * spacingVw;
         // Depth-of-field scale, blur & opacity
-        const isCenter = absD < 0.15;
-        const focusScale = isCenter && isSpecOpen ? (isMobile ? 0.74 : 0.78) : 1;
-        const baseScale = Math.max(0.52, 1 - absD * 0.36);
-        const scale = baseScale * focusScale;
-
-        // Lift cleanly above the frosted glass spec panel when specs open
-        const yOffsetVh =
-          isSpecOpen && absD < 0.6
-            ? (1 - absD / 0.6) * (isMobile ? -12.5 : -10.5)
-            : 0;
+        const scale = Math.max(0.52, 1 - absD * 0.36);
 
         // Realistic depth-of-field blur for neighbors
         const blurPx = Math.min(14, Math.pow(Math.max(0, absD - 0.08), 1.25) * 9.5);
@@ -110,7 +86,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         // Keep slightly higher z-index for center bike
         const zIndex = absD < 0.5 ? 25 : absD < 1.2 ? 15 : 5;
 
-        el.style.transform = `translate3d(calc(-50% + ${xVw.toFixed(2)}vw), calc(-50% + ${yOffsetVh.toFixed(2)}vh), 0) scale(${scale.toFixed(4)})`;
+        el.style.transform = `translate3d(calc(-50% + ${xVw.toFixed(2)}vw), -50%, 0) scale(${scale.toFixed(4)})`;
         el.style.filter = blurPx > 0.15 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
         el.style.opacity = opacity.toFixed(3);
         el.style.zIndex = String(zIndex);
@@ -138,7 +114,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         window.scrollTo({ top: targetScroll, behavior: 'smooth' });
       } else {
         onActiveIndexChange(wrapped);
-        applyCarouselState(wrapped, specsOpenRef.current);
+        applyCarouselState(wrapped);
       }
     },
     [N, applyCarouselState, onActiveIndexChange]
@@ -150,7 +126,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
     const stage = stageRef.current;
     if (!trigger || !stage) return;
 
-    applyCarouselState(activeIndexRef.current, specsOpenRef.current);
+    applyCarouselState(activeIndexRef.current);
 
     const ctx = gsap.context(() => {
       const st = ScrollTrigger.create({
@@ -164,7 +140,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           const floatPos = self.progress * (N - 1);
-          applyCarouselState(floatPos, specsOpenRef.current);
+          applyCarouselState(floatPos);
           const snapped = Math.round(floatPos);
           if (snapped !== activeIndexRef.current && snapped >= 0 && snapped < N) {
             onActiveIndexChange(snapped);
@@ -175,7 +151,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
     }, triggerRef);
 
     const handleResize = () => {
-      applyCarouselState(visualPosRef.current, specsOpenRef.current);
+      applyCarouselState(visualPosRef.current);
       ScrollTrigger.refresh();
     };
     window.addEventListener('resize', handleResize);
@@ -186,23 +162,6 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       ctx.revert();
     };
   }, [N, applyCarouselState, onActiveIndexChange]);
-
-  // Smoothly update bike vertical lift & scale when specs panel opens/closes
-  useEffect(() => {
-    const targetObj = { lift: specsOpen ? 0 : 1 };
-    const tween = gsap.to(targetObj, {
-      lift: specsOpen ? 1 : 0,
-      duration: 0.55,
-      ease: 'power3.out',
-      onUpdate: () => {
-        // Re-apply current scroll state with live spec-open framing
-        applyCarouselState(visualPosRef.current, targetObj.lift > 0.45);
-      },
-    });
-    return () => {
-      tween.kill();
-    };
-  }, [specsOpen, applyCarouselState]);
 
   // Initialize headline masked state cleanly via GSAP (no conflicting inline transform)
   useEffect(() => {
@@ -219,7 +178,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
     const taglineEl = headlineTaglineRef.current;
     if (!primaryEl || !taglineEl) return;
 
-    if (specsOpen) {
+    if (taglineOpen) {
       setDisplayTagline(BIKES[activeIndex].tagline);
       gsap.killTweensOf([primaryEl, taglineEl]);
       gsap.to(primaryEl, {
@@ -255,22 +214,9 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         ease: 'power3.out',
       });
     }
-  }, [specsOpen, activeIndex]);
+  }, [taglineOpen, activeIndex]);
 
-  // Animate frosted-white glass spec panel reveal
-  useEffect(() => {
-    const panel = specPanelRef.current;
-    if (!panel) return;
-    if (specsOpen) {
-      gsap.fromTo(
-        panel,
-        { y: 36, opacity: 0, scale: 0.96 },
-        { y: 0, opacity: 1, scale: 1, duration: 0.52, ease: 'power3.out' }
-      );
-    }
-  }, [specsOpen, activeIndex]);
-
-  // Keyboard navigation (ArrowLeft / ArrowRight / Enter / Escape)
+  // Keyboard navigation (ArrowLeft / ArrowRight / Escape)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -282,13 +228,13 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         navigateToIndex(activeIndexRef.current - 1);
-      } else if (e.key === 'Escape' && specsOpenRef.current) {
-        onSpecsOpenChange(false);
+      } else if (e.key === 'Escape' && taglineOpenRef.current) {
+        setTaglineOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigateToIndex, onSpecsOpenChange]);
+  }, [navigateToIndex]);
 
   // Mobile / Touch horizontal swipe support
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -318,18 +264,8 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       navigateToIndex(bikeIdx);
       return;
     }
-    setHintDismissed(true);
-    onSpecsOpenChange(!specsOpen);
+    setTaglineOpen((prev) => !prev);
   };
-
-  const specItems = [
-    { icon: Zap, label: 'Engine Layout', value: activeBike.specs.engineLayout },
-    { icon: Gauge, label: 'Top Speed', value: activeBike.specs.topSpeed },
-    { icon: Timer, label: 'Acceleration', value: activeBike.specs.acceleration },
-    { icon: Route, label: 'Range', value: activeBike.specs.range },
-    { icon: Snowflake, label: 'Cooling System', value: activeBike.specs.coolingSystem },
-    { icon: User, label: 'Seating Capacity', value: activeBike.specs.seatingCapacity },
-  ];
 
   return (
     <section
@@ -443,9 +379,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 tabIndex={isActive ? 0 : -1}
                 aria-label={`${bike.name} (${bike.colorName}). ${
                   isActive
-                    ? specsOpen
-                      ? 'Click to close specifications'
-                      : 'Click to reveal tagline and specifications'
+                    ? 'Click to toggle headline tagline'
                     : 'Click to bring into center view'
                 }`}
                 onKeyDown={(e) => {
@@ -495,20 +429,6 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                     filter: 'drop-shadow(0 18px 26px rgba(0, 0, 0, 0.38))',
                   }}
                 />
-
-                {/* Subtle Interactive Cue Pill on active bike (hides once opened) */}
-                {isActive && !specsOpen && (
-                  <div
-                    className={`pointer-events-none absolute left-1/2 bottom-[2%] z-30 -translate-x-1/2 transition-opacity duration-300 ${
-                      hintDismissed ? 'opacity-80' : 'opacity-100'
-                    }`}
-                  >
-                    <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/55 px-3.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-md">
-                      <span className="h-2 w-2 rounded-full bg-[#FFE033] animate-pulseDot" />
-                      Tap bike for specs
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })}
@@ -531,69 +451,6 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         >
           <ChevronRight className="h-6 w-6 stroke-[2.5]" />
         </button>
-
-        {/* Frosted-White Glass Specification Panel (revealed on motorcycle click, cleanly ABOVE swatches & stats bar) */}
-        {specsOpen && (
-          <div className="absolute inset-x-0 bottom-[144px] z-40 flex justify-center px-3 sm:bottom-[142px] sm:px-6">
-            <div
-              ref={specPanelRef}
-              role="region"
-              aria-label={`${activeBike.name} specifications`}
-              className="glass-spec-panel relative w-full max-w-4xl rounded-3xl p-3.5 text-zinc-900 sm:p-4"
-            >
-              {/* Panel Header */}
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-900/10 pb-2">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="h-3.5 w-3.5 rounded-full ring-2 ring-white shadow-sm"
-                    style={{ backgroundColor: activeBike.swatchHex }}
-                  />
-                  <div>
-                    <h2 className="font-display text-sm font-extrabold uppercase tracking-tight text-zinc-950 sm:text-base">
-                      {activeBike.name}
-                    </h2>
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-600">
-                      {activeBike.tagline} • {activeBike.horsepower} • {activeBike.dryWeight} DRY
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="hidden items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#2BFF3F] sm:inline-flex">
-                    <Sparkles className="h-3 w-3" />
-                    {activeBike.torque}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onSpecsOpenChange(false)}
-                    aria-label="Close specifications and restore headline"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-white transition hover:scale-105 hover:bg-black"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* 6 Core Editable Spec Items */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
-                {specItems.map(({ icon: Icon, label, value }) => (
-                  <div
-                    key={label}
-                    className="rounded-2xl border border-zinc-900/8 bg-white/65 px-3 py-2 transition hover:bg-white/95"
-                  >
-                    <div className="flex items-center gap-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-zinc-500 sm:text-[10px]">
-                      <Icon className="h-3 w-3 text-zinc-800" />
-                      {label}
-                    </div>
-                    <div className="mt-1 font-display text-xs font-bold text-zinc-950 sm:text-[13.5px]">
-                      {value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Bottom Dock: Color Swatches + @image2 Signature Key Stats Bar */}
         <div className="relative z-30 mx-auto w-full max-w-[1160px] px-3 pb-3 sm:px-6 sm:pb-4">

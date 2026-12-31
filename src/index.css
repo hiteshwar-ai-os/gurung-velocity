@@ -33,17 +33,6 @@
   background: #ffe033;
 }
 
-/* Frosted white glass specification panel */
-.glass-spec-panel {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(22px) saturate(1.5);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow:
-    0 24px 64px -16px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.35) inset;
-}
-
 /* Smoked dark telemetry bar referencing @image2 */
 .stats-bar-surface {
   background: linear-gradient(180deg, rgba(16, 18, 20, 0.88) 0%, rgba(9, 10, 12, 0.94) 100%);
