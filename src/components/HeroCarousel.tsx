@@ -29,9 +29,8 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const bikeRefs = useRef<(HTMLDivElement | null)[]>([]);
   const bgRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const headlineRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
-  const headlinePrimaryRef = useRef<HTMLSpanElement | null>(null);
-  const headlineTaglineRef = useRef<HTMLSpanElement | null>(null);
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
 
   const [taglineOpen, setTaglineOpen] = useState(false);
@@ -40,8 +39,6 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   activeIndexRef.current = activeIndex;
   const taglineOpenRef = useRef(taglineOpen);
   taglineOpenRef.current = taglineOpen;
-
-  const [displayTagline, setDisplayTagline] = useState(BIKES[activeIndex].tagline);
 
   // Touch / pointer swipe state
   const pointerStartX = useRef<number | null>(null);
@@ -70,6 +67,19 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         if (bgEl) {
           const bgWeight = Math.max(0, 1 - Math.min(absD, 1));
           bgEl.style.opacity = bgWeight.toFixed(4);
+        }
+
+        // Scroll-linked parallax & masked glide for each bike's giant headline
+        const hlEl = headlineRefs.current[i];
+        if (hlEl) {
+          const hlXVw = d * 36;
+          const hlYPct = Math.min(absD, 1.2) * (d < 0 ? -38 : 38);
+          const hlScale = Math.max(0.86, 1 - absD * 0.14);
+          const hlOpacity = absD > 0.9 ? 0 : Math.max(0, 1 - Math.pow(absD / 0.85, 1.35));
+          const hlBlur = Math.min(10, Math.max(0, absD - 0.12) * 11);
+          hlEl.style.transform = `translate3d(${hlXVw.toFixed(2)}vw, ${hlYPct.toFixed(1)}%, 0) scale(${hlScale.toFixed(4)})`;
+          hlEl.style.opacity = hlOpacity.toFixed(3);
+          hlEl.style.filter = hlBlur > 0.2 ? `blur(${hlBlur.toFixed(1)}px)` : 'none';
         }
 
         if (!el) return;
@@ -163,58 +173,23 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
     };
   }, [N, applyCarouselState, onActiveIndexChange]);
 
-  // Initialize headline masked state cleanly via GSAP (no conflicting inline transform)
+  // Smooth subtle pulse animation when active bike is clicked to toggle headline copy
   useEffect(() => {
-    const primaryEl = headlinePrimaryRef.current;
-    const taglineEl = headlineTaglineRef.current;
-    if (!primaryEl || !taglineEl) return;
-    gsap.set(primaryEl, { yPercent: 0, opacity: 1 });
-    gsap.set(taglineEl, { yPercent: 115, opacity: 0 });
-  }, []);
-
-  // Masked headline transition: OWN THE APEX <-> Tagline
-  useEffect(() => {
-    const primaryEl = headlinePrimaryRef.current;
-    const taglineEl = headlineTaglineRef.current;
-    if (!primaryEl || !taglineEl) return;
-
-    if (taglineOpen) {
-      setDisplayTagline(BIKES[activeIndex].tagline);
-      gsap.killTweensOf([primaryEl, taglineEl]);
-      gsap.to(primaryEl, {
-        yPercent: -115,
-        opacity: 0,
-        duration: 0.48,
-        ease: 'power3.inOut',
-      });
-      gsap.fromTo(
-        taglineEl,
-        { yPercent: 115, opacity: 0 },
-        {
-          yPercent: 0,
-          opacity: 1,
-          duration: 0.58,
-          delay: 0.08,
-          ease: 'power3.out',
-        }
-      );
-    } else {
-      gsap.killTweensOf([primaryEl, taglineEl]);
-      gsap.to(taglineEl, {
-        yPercent: 115,
-        opacity: 0,
-        duration: 0.4,
-        ease: 'power3.inOut',
-      });
-      gsap.to(primaryEl, {
-        yPercent: 0,
-        opacity: 1,
-        duration: 0.54,
-        delay: 0.06,
-        ease: 'power3.out',
-      });
-    }
+    const activeHl = headlineRefs.current[activeIndex];
+    if (!activeHl || activeIndex !== 0) return;
+    gsap.fromTo(
+      activeHl,
+      { yPercent: taglineOpen ? 28 : -28, opacity: 0.2 },
+      { yPercent: 0, opacity: 1, duration: 0.48, ease: 'power3.out' }
+    );
   }, [taglineOpen, activeIndex]);
+
+  // Reset Magenta click-toggle when scrolling to another bike
+  useEffect(() => {
+    if (activeIndex !== 0 && taglineOpen) {
+      setTaglineOpen(false);
+    }
+  }, [activeIndex, taglineOpen]);
 
   // Keyboard navigation (ArrowLeft / ArrowRight / Escape)
   useEffect(() => {
@@ -335,31 +310,33 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
           </div>
 
           <div className="relative flex w-full max-w-[1600px] items-center justify-center">
-            <h1 className="headline-mask relative w-full py-3 font-display font-medium uppercase leading-[0.94] tracking-[-0.03em] text-white/95">
-              {/* Primary Default Headline */}
-              <span
-                ref={headlinePrimaryRef}
-                className="block whitespace-nowrap will-change-transform"
-                style={{
-                  fontSize: 'clamp(2.65rem, 11.8vw, 11.5rem)',
-                  textShadow: '0 12px 48px rgba(0,0,0,0.28)',
-                }}
-              >
-                {MAIN_HEADLINE}
-              </span>
-
-              {/* Masked Bike Tagline Revealed on Click */}
-              <span
-                ref={headlineTaglineRef}
-                aria-live="polite"
-                className="absolute inset-0 flex items-center justify-center whitespace-nowrap will-change-transform"
-                style={{
-                  fontSize: 'clamp(2.35rem, 10.2vw, 10rem)',
-                  textShadow: `0 10px 44px ${activeBike.accentGlow}`,
-                }}
-              >
-                {displayTagline}
-              </span>
+            <h1 className="headline-mask relative flex h-[1.22em] w-full items-center justify-center py-2 font-display font-medium uppercase leading-[0.94] tracking-[-0.03em] text-white/95" style={{ fontSize: 'clamp(2.45rem, 11vw, 11rem)' }}>
+              {BIKES.map((bike, i) => {
+                const label = i === 0 ? (taglineOpen ? bike.tagline : MAIN_HEADLINE) : bike.tagline;
+                return (
+                  <span
+                    key={`hl-${bike.id}`}
+                    ref={(el) => {
+                      headlineRefs.current[i] = el;
+                    }}
+                    aria-hidden={i !== activeIndex}
+                    className="absolute inset-0 flex items-center justify-center whitespace-nowrap will-change-[transform,opacity,filter]"
+                    style={{
+                      fontSize:
+                        i === 0
+                          ? 'clamp(2.55rem, 11.4vw, 11.2rem)'
+                          : 'clamp(2.25rem, 9.8vw, 9.8rem)',
+                      textShadow:
+                        i === 0
+                          ? '0 12px 48px rgba(0,0,0,0.28)'
+                          : `0 12px 48px ${bike.accentGlow}`,
+                      opacity: i === activeIndex ? 1 : 0,
+                    }}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
             </h1>
           </div>
         </div>
